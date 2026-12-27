@@ -38,11 +38,13 @@ export interface AppConfig {
   accentInstruction: string;
   dataDir: string;
   audioDir: string;
+  ambienceDir: string;
   metadataDir: string;
   quarantineDir: string;
   dbPath: string;
   audioRetentionDays: number;
   quarantineRetentionDays: number;
+  ffmpegPath: string;
   ffprobePath: string;
   logLevel: LogLevel;
 }
@@ -71,6 +73,7 @@ const EnvSchema = z.object({
   DATA_DIR: z.string().min(1).default('./data'),
   AUDIO_RETENTION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
   QUARANTINE_RETENTION_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+  FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
   FFPROBE_PATH: z.string().min(1).default('ffprobe'),
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
 });
@@ -105,12 +108,14 @@ export function loadConfig(envOverride?: NodeJS.ProcessEnv): AppConfig {
     DATA_DIR: emptyToUndefined(rawEnv.DATA_DIR),
     AUDIO_RETENTION_DAYS: emptyToUndefined(rawEnv.AUDIO_RETENTION_DAYS),
     QUARANTINE_RETENTION_DAYS: emptyToUndefined(rawEnv.QUARANTINE_RETENTION_DAYS),
+    FFMPEG_PATH: emptyToUndefined(rawEnv.FFMPEG_PATH),
     FFPROBE_PATH: emptyToUndefined(rawEnv.FFPROBE_PATH),
     LOG_LEVEL: emptyToUndefined(rawEnv.LOG_LEVEL),
   });
 
   const dataDir = path.resolve(parsed.DATA_DIR);
   const audioDir = path.join(dataDir, 'audio');
+  const ambienceDir = path.join(dataDir, 'ambience');
   const metadataDir = path.join(dataDir, 'metadata');
   const quarantineDir = path.join(dataDir, 'quarantine');
   const dbPath = path.join(metadataDir, 'wonderverse.sqlite');
@@ -139,11 +144,13 @@ export function loadConfig(envOverride?: NodeJS.ProcessEnv): AppConfig {
     accentInstruction: parsed.ACCENT_INSTRUCTION,
     dataDir,
     audioDir,
+    ambienceDir,
     metadataDir,
     quarantineDir,
     dbPath,
     audioRetentionDays: parsed.AUDIO_RETENTION_DAYS,
     quarantineRetentionDays: parsed.QUARANTINE_RETENTION_DAYS,
+    ffmpegPath: parsed.FFMPEG_PATH,
     ffprobePath: parsed.FFPROBE_PATH,
     logLevel: parsed.LOG_LEVEL,
   };

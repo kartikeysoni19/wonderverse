@@ -1,5 +1,7 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { LOCKED_MODEL_ID, type AppConfig } from '../config/index.js';
+import { mixVoiceWithAmbience } from '../audio/mix.js';
 import { AudioStorage, DiskFullError, safeUnlink } from '../audio/storage.js';
 import { probeMp3WithFfprobe, validateMp3Buffer } from '../audio/verify.js';
 import { computeIdempotencyKey, JobLedger } from '../jobs/ledger.js';
@@ -64,7 +66,7 @@ export class VoiceGenerationController {
       language: input.language,
       emotion: input.emotion,
       outputFormat: input.outputFormat,
-      voice: `${voice ?? 'unassigned'}|ie:${this.config.indianEnglishAccent}`,
+      voice: `${voice ?? 'unassigned'}|ie:${this.config.indianEnglishAccent}|amb:${input.ambience}:${input.ambienceLevel}|pitch:${input.pitch}`,
       modelId: LOCKED_MODEL_ID,
     });
 
@@ -180,6 +182,30 @@ export class VoiceGenerationController {
       let stagedPath: string | undefined;
       try {
         stagedPath = await this.storage.writeStagingFile(result.audioBuffer);
+
+        if (input.ambience !== 'none' || input.pitch !== 'normal') {
+          try {
+            const mixRes = await mixVoiceWithAmbience({
+              voicePath: stagedPath,
+              ambienceDir: this.config.ambienceDir,
+              ambience: input.ambience,
+              ambienceLevel: input.ambienceLevel,
+              pitch: input.pitch,
+              ffmpegPath: this.config.ffmpegPath,
+            });
+            if (mixRes.applied) {
+              await safeUnlink(stagedPath);
+              stagedPath = mixRes.outputPath;
+            } else if (mixRes.skippedReason) {
+              this.logger.warn('Skipping FFmpeg mix', { reason: mixRes.skippedReason });
+            }
+          } catch (mixErr) {
+            this.logger.warn('FFmpeg mixing failed; preserving unmixed TTS audio', {
+              error: mixErr instanceof Error ? mixErr.message : 'unknown error',
+            });
+          }
+        }
+
         const probe = await probeMp3WithFfprobe(stagedPath, this.config.ffprobePath);
 
         if (probe.available && !probe.valid) {
@@ -198,7 +224,10 @@ export class VoiceGenerationController {
           };
         }
 
-        const savedFilename = await this.storage.saveVerifiedAudio(result.audioBuffer, stagedPath);
+        const finalBuffer = fs.existsSync(stagedPath)
+          ? await fs.promises.readFile(stagedPath)
+          : result.audioBuffer;
+        const savedFilename = await this.storage.saveVerifiedAudio(finalBuffer, stagedPath);
         const durationSeconds =
           probe.available && probe.durationSeconds !== undefined && probe.durationSeconds !== null
             ? probe.durationSeconds

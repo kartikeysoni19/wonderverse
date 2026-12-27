@@ -71,12 +71,35 @@ describe('Validation & Audio Verification Unit Tests', () => {
     assert.equal(hindiNoEnglishAccent, 'नमस्ते! आपका स्वागत है।');
   });
 
-  it('strips unauthorized inline control tags from user script', () => {
+  it('strips unauthorized inline control tags while preserving safe S3 Pro prosody tags', () => {
     const formatted = formatScriptWithEmotion(
-      '[whisper] Hello <fast>world</fast>',
+      '[whisper] <whisper>Quiet</whisper> <fast>now</fast> <hack>bad</hack>',
       'Suspenseful',
     );
-    assert.equal(formatted, '[suspenseful] Hello world');
+    assert.equal(formatted, '[suspenseful] <whisper>Quiet</whisper> <fast>now</fast> bad');
+  });
+
+  it('validates ambience, ambienceLevel, and pitch options', () => {
+    const parsed = schema.parse({
+      text: 'The wind howled across the mountain.',
+      language: 'English',
+      emotion: 'Suspenseful',
+      ambience: 'wind',
+      ambienceLevel: 'medium',
+      pitch: 'warm_deep',
+    });
+    assert.equal(parsed.ambience, 'wind');
+    assert.equal(parsed.ambienceLevel, 'medium');
+    assert.equal(parsed.pitch, 'warm_deep');
+
+    assert.throws(() =>
+      schema.parse({
+        text: 'Test',
+        language: 'English',
+        emotion: 'Calm',
+        ambience: 'explosion',
+      }),
+    );
   });
 
   it('rejects empty and whitespace-only scripts', () => {

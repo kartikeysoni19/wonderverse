@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: wonderverse-voice-mcp
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: MCP_TRANSPORT
+        value: http
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: MCP_AUTH_TOKEN
+        sync: false
+      - key: PUBLIC_BASE_URL
+        sync: false

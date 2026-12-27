@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules
+dist
+data/audio/*
+!data/audio/.gitkeep
+data/metadata/*
+!data/metadata/.gitkeep
+data/quarantine/*
+!data/quarantine/.gitkeep
+*.sqlite*
+*.log

@@ -5,10 +5,13 @@ import { createSignedAudioToken } from '../security/auth.js';
 import { redactSecrets } from '../security/logger.js';
 import type { WonderVerseRuntime } from '../runtime.js';
 import {
+  AMBIENCE_LEVELS,
   APPROVED_EMOTIONS,
   JobIdSchema,
+  SUPPORTED_AMBIENCE,
   SUPPORTED_LANGUAGES,
   SUPPORTED_OUTPUT_FORMATS,
+  VOICE_PITCH_PRESETS,
 } from '../validation/schemas.js';
 
 export interface McpServerContext {
@@ -81,6 +84,23 @@ export function createWonderVerseMcpServer(
           .enum(SUPPORTED_OUTPUT_FORMATS)
           .default('mp3')
           .describe('Output audio format. Only "mp3" is supported.'),
+        ambience: z
+          .enum(SUPPORTED_AMBIENCE)
+          .optional()
+          .default('none')
+          .describe(
+            'Optional background ambience mixed locally via FFmpeg (no extra API cost): none, wind, rain, forest, fireplace, or suspense.',
+          ),
+        ambienceLevel: z
+          .enum(AMBIENCE_LEVELS)
+          .optional()
+          .default('low')
+          .describe('Background ambience volume relative to voice: low (subtle) or medium.'),
+        pitch: z
+          .enum(VOICE_PITCH_PRESETS)
+          .optional()
+          .default('normal')
+          .describe('Optional voice pitch/tone shaping via FFmpeg: normal, warm_deep, or bright.'),
       },
     },
     async (args) => {

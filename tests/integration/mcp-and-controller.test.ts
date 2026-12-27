@@ -369,4 +369,61 @@ describe('Integration Tests (Generation, Idempotency, Voices & HTTP MCP)', () =>
       cleanupTempDir(tempDir);
     }
   });
+
+  it('mixes procedural wind ambience and warm_deep pitch locally with FFmpeg', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const { mixVoiceWithAmbience } = await import('../../src/audio/mix.js');
+
+    const tempDir = createTempTestDir();
+    const rawTonePath = path.join(tempDir, 'tone.mp3');
+    execFileSync(
+      'ffmpeg',
+      ['-y', '-f', 'lavfi', '-i', 'sine=frequency=300:duration=1', '-c:a', 'libmp3lame', rawTonePath],
+      { windowsHide: true },
+    );
+    const validMp3 = fs.readFileSync(rawTonePath);
+
+    // Direct mixer verification
+    const mixRes = await mixVoiceWithAmbience({
+      voicePath: rawTonePath,
+      ambienceDir: path.join(tempDir, 'ambience'),
+      ambience: 'wind',
+      ambienceLevel: 'low',
+      pitch: 'warm_deep',
+    });
+    assert.equal(mixRes.applied, true);
+    assert.equal(mixRes.usedProceduralAmbience, true);
+    assert.ok(fs.existsSync(mixRes.outputPath));
+
+    const runtime = createTestRuntime({
+      tempDir,
+      configOverrides: { ffprobePath: 'ffprobe' },
+      fetchFn: async () =>
+        new Response(new Uint8Array(validMp3), {
+          status: 200,
+          headers: { 'Content-Type': 'audio/mpeg' },
+        }),
+    });
+
+    try {
+      const res = await runtime.controller.generateVoice({
+        text: 'A cold wind blew through the quiet valley.',
+        language: 'English',
+        emotion: 'Suspenseful',
+        outputFormat: 'mp3',
+        ambience: 'wind',
+        ambienceLevel: 'low',
+        pitch: 'warm_deep',
+      });
+      assert.equal(res.job.status, 'COMPLETED');
+      assert.ok(res.job.audioFileRef?.endsWith('.mp3'));
+      const savedBytes = await runtime.storage.readAudio(res.job.audioFileRef!);
+      assert.ok(savedBytes.length > 0);
+    } finally {
+      runtime.close();
+      cleanupTempDir(tempDir);
+    }
+  });
 });

@@ -20,6 +20,22 @@ export type ApprovedEmotion = (typeof APPROVED_EMOTIONS)[number];
 export const SUPPORTED_OUTPUT_FORMATS = ['mp3'] as const;
 export type SupportedOutputFormat = (typeof SUPPORTED_OUTPUT_FORMATS)[number];
 
+export const SUPPORTED_AMBIENCE = [
+  'none',
+  'wind',
+  'rain',
+  'forest',
+  'fireplace',
+  'suspense',
+] as const;
+export type SupportedAmbience = (typeof SUPPORTED_AMBIENCE)[number];
+
+export const AMBIENCE_LEVELS = ['low', 'medium'] as const;
+export type AmbienceLevel = (typeof AMBIENCE_LEVELS)[number];
+
+export const VOICE_PITCH_PRESETS = ['normal', 'warm_deep', 'bright'] as const;
+export type VoicePitchPreset = (typeof VOICE_PITCH_PRESETS)[number];
+
 const PATH_TRAVERSAL_PATTERN = /(?:^|[\\/])\.\.(?:[\\/]|$)|[\0]/;
 
 export const SafeAudioFilenameSchema = z
@@ -67,6 +83,9 @@ export function createVoiceGenerateSchema(maxTextLength: number) {
       language: canonicalizeEnum(SUPPORTED_LANGUAGES, 'language'),
       emotion: canonicalizeEnum(APPROVED_EMOTIONS, 'emotion'),
       outputFormat: canonicalizeEnum(SUPPORTED_OUTPUT_FORMATS, 'outputFormat').default('mp3'),
+      ambience: canonicalizeEnum(SUPPORTED_AMBIENCE, 'ambience').default('none'),
+      ambienceLevel: canonicalizeEnum(AMBIENCE_LEVELS, 'ambienceLevel').default('low'),
+      pitch: canonicalizeEnum(VOICE_PITCH_PRESETS, 'pitch').default('normal'),
     })
     .strict();
 }
@@ -76,15 +95,20 @@ export type VoiceGenerateInput = {
   language: SupportedLanguage;
   emotion: ApprovedEmotion;
   outputFormat: SupportedOutputFormat;
+  ambience: SupportedAmbience;
+  ambienceLevel: AmbienceLevel;
+  pitch: VoicePitchPreset;
 };
 
 const APPROVED_EMOTION_SET = new Set(APPROVED_EMOTIONS.map((e) => e.toLowerCase()));
+const APPROVED_PROSODY_TAGS = new Set(['whisper', 'soft', 'fast', 'slow', 'emphasis']);
 
 /**
- * Formats user script with optional Indian English natural-language instruction
- * and approved Fish Audio S3 Pro square-bracket emotion cues.
+ * Formats user script with optional Indian English natural-language instruction,
+ * approved Fish Audio S3 Pro square-bracket emotion cues, and safe scoped prosody tags.
  *
  * - Preserves approved inline emotion tags (e.g., [calm], [excited], [whispering]).
+ * - Preserves safe S3 Pro prosody tags (<whisper>, <soft>, <fast>, <slow>, <emphasis>).
  * - Strips unapproved arbitrary square-bracket or XML-style tags for safety.
  * - Never invents unsupported API parameters; embeds directions directly in `input`.
  */
@@ -102,12 +126,18 @@ export function formatScriptWithEmotion(
       const normalized = inner.trim().toLowerCase();
       return APPROVED_EMOTION_SET.has(normalized) ? `[${normalized}]` : '';
     })
-    .replace(/<\/?[a-zA-Z0-9_-]{1,32}>/g, '')
+    .replace(/<(\/?)([a-zA-Z0-9_-]{1,32})>/g, (_full, slash: string, tagName: string) => {
+      const normalized = tagName.trim().toLowerCase();
+      return APPROVED_PROSODY_TAGS.has(normalized) ? `<${slash}${normalized}>` : '';
+    })
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Ensure there is actual spoken content beyond emotion tags
-  const spokenOnly = sanitizedText.replace(/\[[^\]]+\]/g, '').trim();
+  // Ensure there is actual spoken content beyond emotion/prosody tags
+  const spokenOnly = sanitizedText
+    .replace(/\[[^\]]+\]/g, '')
+    .replace(/<\/?[a-z]+>/g, '')
+    .trim();
   if (!spokenOnly) {
     throw new Error('Script text must contain spoken content after tag sanitization.');
   }
