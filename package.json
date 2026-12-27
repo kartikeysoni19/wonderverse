@@ -1,0 +1,43 @@
+{
+  "name": "wonderverse",
+  "version": "1.0.0",
+  "description": "WonderVerse AI Voice Connector - Secure free-first MCP voice-generation server using OpenRouter fish-audio/s3-pro:free",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "dev:stdio": "tsx src/index.ts --stdio",
+    "test": "tsx --test tests/unit/*.test.ts tests/integration/*.test.ts tests/security/*.test.ts tests/failure-cases/*.test.ts",
+    "test:unit": "tsx --test tests/unit/*.test.ts",
+    "test:integration": "tsx --test tests/integration/*.test.ts",
+    "test:security": "tsx --test tests/security/*.test.ts",
+    "test:failure": "tsx --test tests/failure-cases/*.test.ts",
+    "test-tts": "tsx src/test-tts.ts"
+  },
+  "keywords": [
+    "mcp",
+    "openrouter",
+    "fish-audio",
+    "tts",
+    "voiceover",
+    "wonderverse"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "dotenv": "^18.0.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}
